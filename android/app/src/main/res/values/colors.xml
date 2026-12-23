@@ -1,0 +1,7 @@
+<resources>
+    <color name="bg">#FFFFFF</color><color name="panel">#F4F6F6</color><color name="field">#E7EBEB</color>
+    <color name="line">#D8DEDE</color><color name="text">#171B1E</color><color name="muted">#5A656D</color>
+    <color name="accent">#0A7A58</color><color name="on_accent">#FFFFFF</color><color name="tint">#DDF1EA</color>
+    <color name="danger">#C02D34</color><color name="on_danger">#FFFFFF</color><bool name="light">true</bool>
+    <color name="launcher">#0A7A58</color>
+</resources>

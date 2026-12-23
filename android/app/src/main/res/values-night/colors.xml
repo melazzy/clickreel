@@ -1,0 +1,6 @@
+<resources>
+    <color name="bg">#15181B</color><color name="panel">#1C2024</color><color name="field">#2A2F35</color>
+    <color name="line">#30363D</color><color name="text">#E9ECEE</color><color name="muted">#9BA5AE</color>
+    <color name="accent">#35C495</color><color name="on_accent">#06241A</color><color name="tint">#1F3A32</color>
+    <color name="danger">#F0676B</color><color name="on_danger">#2C0708</color><bool name="light">false</bool>
+</resources>

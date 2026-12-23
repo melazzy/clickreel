@@ -1,0 +1,71 @@
+name: Build
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults: { run: { working-directory: desktop, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: desktop }
+      - run: cargo test
+      - run: cargo test -- --ignored --nocapture
+      - run: cargo build --release
+      - run: cp target/release/clickreel.exe Clickreel.exe
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: desktop/Clickreel.exe, if-no-files-found: error }
+
+  mac:
+    runs-on: macos-latest
+    defaults: { run: { working-directory: desktop } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: desktop }
+      - run: cargo test
+      - run: cargo test -- --ignored --nocapture
+      - run: ./macos/bundle.sh
+      - name: Check that it opens and stays open
+        run: |
+          open target/Clickreel.app
+          sleep 10
+          screencapture -x target/window.png || true
+          pgrep -x clickreel
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: desktop/target/Clickreel-mac.dmg, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac-screenshot, path: desktop/target/window.png, if-no-files-found: ignore }
+
+  android:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: android } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew testReleaseUnitTest lintRelease assembleRelease
+      - run: cp app/build/outputs/apk/release/app-release.apk Clickreel.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: android/Clickreel.apk, if-no-files-found: error }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, mac, android]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: files }
+      - run: gh release create "$GITHUB_REF_NAME" files/windows/* files/mac/* files/android/* --repo "$GITHUB_REPOSITORY" --title "Clickreel $GITHUB_REF_NAME" --generate-notes
+        env: { GH_TOKEN: "${{ github.token }}" }
