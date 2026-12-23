@@ -265,9 +265,9 @@ class Overlay(private val service: ClickService) {
             color = c.getColor(R.color.accent)
             strokeWidth = c.dp(3).toFloat()
         }
+        private val l = IntArray(2)
         override fun onDraw(g: Canvas) {
             if (recorder != null) return
-            val l = IntArray(2)
             getLocationOnScreen(l)
             g.translate(-l[0].toFloat(), -l[1].toFloat())
             for (s in store.profile.steps) {
