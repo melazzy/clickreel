@@ -103,6 +103,7 @@ struct Run<'a, O: Output> {
 
 /// Runs the profile on this thread until it finishes or is stopped.
 pub fn run<O: Output>(p: &Profile, out: &mut O, ctl: &Control) {
+    crate::platform::steady_timing();
     ctl.step.store(usize::MAX, SeqCst);
     let begins = Instant::now() + start_in(&p.start, chrono::Local::now().naive_local());
     *ctl.begins.lock().unwrap() = Some(begins);
@@ -385,7 +386,14 @@ mod tests {
         }
     }
 
+    /// The app only ever has one run at a time, so timed tests take turns too.
+    static TURN: Mutex<()> = Mutex::new(());
+    fn turn() -> std::sync::MutexGuard<'static, ()> {
+        TURN.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     fn go(p: &Profile) -> (Fake, Control, Duration) {
+        let _turn = turn();
         let (mut f, c, t) = (Fake::default(), Control::default(), Instant::now());
         run(p, &mut f, &c);
         assert!(c.finished.load(SeqCst));
@@ -412,6 +420,34 @@ mod tests {
         about(took, 505);
     }
 
+    /// Shows how late waits end, for judging a new system or machine:
+    /// `cargo test timing_report -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn timing_report() {
+        let _turn = turn();
+        for steady in [false, true] {
+            let late = std::thread::spawn(move || {
+                if steady {
+                    crate::platform::steady_timing();
+                }
+                let c = Control::default();
+                let mut late: Vec<f64> = (0..200)
+                    .map(|i| {
+                        let t = Instant::now() + Duration::from_millis([2, 10, 45][i % 3]);
+                        c.wait_until(t);
+                        t.elapsed().as_secs_f64() * 1000.0
+                    })
+                    .collect();
+                late.sort_by(f64::total_cmp);
+                late
+            })
+            .join()
+            .unwrap();
+            println!("steady {steady}: late by {:.3} ms typically, {:.3} at the 95th percentile, {:.3} at worst", late[100], late[190], late[199]);
+        }
+    }
+
     #[test]
     fn hold_lasts_as_long_as_asked() {
         let mut p = Profile::default();
@@ -425,6 +461,7 @@ mod tests {
 
     #[test]
     fn stopping_a_hold_releases_at_once() {
+        let _turn = turn();
         let mut p = Profile::default();
         p.quick.kind = QuickKind::Hold;
         p.quick.hold_forever = true;

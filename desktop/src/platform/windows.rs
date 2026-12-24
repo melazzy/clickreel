@@ -25,7 +25,6 @@ pub struct Out;
 
 impl Out {
     pub fn new() -> Result<Out, String> {
-        unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST) };
         Ok(Out)
     }
 }
@@ -194,6 +193,11 @@ pub fn listen(tx: Sender<Event>) {
         let mut msg: MSG = std::mem::zeroed();
         while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {}
     });
+}
+
+/// Asks for the calling thread to be woken on time. The engine runs on it.
+pub fn steady_timing() {
+    unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST) };
 }
 
 /// Windows 11 makes timers coarse for minimised windows, which is exactly when

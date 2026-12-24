@@ -18,7 +18,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: desktop }
       - run: cargo test
-      - run: cargo test -- --ignored --nocapture
+      # Moves the real pointer and measures timing. Worth seeing even if a test failed.
+      - run: cargo test -- --ignored --nocapture --test-threads=1
+        if: ${{ !cancelled() }}
       - run: cargo build --release
       - run: cp target/release/clickreel.exe Clickreel.exe
       - uses: actions/upload-artifact@v4
@@ -32,7 +34,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: desktop }
       - run: cargo test
-      - run: cargo test -- --ignored --nocapture
+      # Moves the real pointer and measures timing. Worth seeing even if a test failed.
+      - run: cargo test -- --ignored --nocapture --test-threads=1
+        if: ${{ !cancelled() }}
       - run: ./macos/bundle.sh
       - name: Check that it opens and stays open
         run: |

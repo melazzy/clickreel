@@ -146,6 +146,7 @@ fn watch(tx: Sender<Event>) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 pub fn prepare() {}
+pub fn steady_timing() {}
 pub fn allowed() -> bool {
     true
 }

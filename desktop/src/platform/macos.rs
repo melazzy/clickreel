@@ -225,6 +225,30 @@ pub fn listen(tx: Sender<Event>) {
     });
 }
 
+unsafe extern "C" {
+    fn pthread_self() -> *mut std::ffi::c_void;
+    fn pthread_mach_thread_np(thread: *mut std::ffi::c_void) -> u32;
+    fn thread_policy_set(thread: u32, flavor: u32, info: *const u32, count: u32) -> i32;
+    fn mach_timebase_info(info: *mut [u32; 2]) -> i32;
+}
+
+/// Asks for the calling thread to be woken on time. The engine runs on it.
+/// macOS delays the timers of ordinary threads to save power; the threads that
+/// play sound use this same setting to avoid that.
+pub fn steady_timing() {
+    const THREAD_TIME_CONSTRAINT_POLICY: u32 = 2;
+    let mut base = [0u32; 2];
+    unsafe {
+        if mach_timebase_info(&mut base) != 0 || base[0] == 0 {
+            return;
+        }
+        let ticks = |us: u64| (us * 1000 * base[1] as u64 / base[0] as u64) as u32;
+        // No fixed rhythm; up to 1 ms of work, done within 3 ms; may be interrupted.
+        let policy = [0, ticks(1000), ticks(3000), 1];
+        thread_policy_set(pthread_mach_thread_np(pthread_self()), THREAD_TIME_CONSTRAINT_POLICY, policy.as_ptr(), 4);
+    }
+}
+
 /// Keeps macOS from slowing the app down while its window is hidden.
 pub fn prepare() {
     use objc2_foundation::{NSActivityOptions, NSProcessInfo, NSString};
