@@ -27,7 +27,15 @@ jobs:
         with: { name: windows, path: desktop/Clickreel.exe, if-no-files-found: error }
 
   mac:
-    runs-on: macos-latest
+    # Both kinds of Mac run the tests. The disk image works on both, so only one is kept.
+    name: mac (${{ matrix.chip }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { chip: intel, os: macos-15-intel }
+          - { chip: apple, os: macos-latest }
+    runs-on: ${{ matrix.os }}
     defaults: { run: { working-directory: desktop } }
     steps:
       - uses: actions/checkout@v4
@@ -45,10 +53,11 @@ jobs:
           screencapture -x target/window.png || true
           pgrep -x clickreel
       - uses: actions/upload-artifact@v4
+        if: matrix.chip == 'intel'
         with: { name: mac, path: desktop/target/Clickreel-mac.dmg, if-no-files-found: error }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: mac-screenshot, path: desktop/target/window.png, if-no-files-found: ignore }
+        with: { name: "mac-screenshot-${{ matrix.chip }}", path: desktop/target/window.png, if-no-files-found: ignore }
 
   android:
     runs-on: ubuntu-latest
