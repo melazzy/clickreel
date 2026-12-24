@@ -33,7 +33,17 @@ After an update, remove Clickreel from that list and add it again. On a MacBook,
 
 Needs Android 8 or newer.
 
-1. Open `Clickreel.apk` on the phone and allow installing from that app when asked.
+1. Install `Clickreel.apk`. Opening it on the phone often ends in **App blocked to protect your device**: in many
+   countries Google Play Protect blocks any app that uses Accessibility when it is installed from a browser, a messaging
+   app or a file manager. Clickreel can't tap without Accessibility, so install it from a computer instead:
+   - On the phone, go to **Settings > About phone** (on Samsung, then **Software information**) and tap **Build number**
+     seven times. In the new **Developer options**, turn on **USB debugging**. On Samsung, also turn off
+     **Security and privacy > Auto Blocker**.
+   - On the computer, unzip Google's [Platform-Tools](https://developer.android.com/tools/releases/platform-tools), put
+     `Clickreel.apk` in that folder, and open a terminal there.
+   - Connect the phone by USB, run `adb install Clickreel.apk` (`.\adb` in Windows PowerShell, `./adb` on a Mac), and
+     allow the computer on the phone when asked.
+   - Afterwards, turn USB debugging off and Auto Blocker back on.
 2. In Clickreel, tap **Open Accessibility settings** and turn Clickreel on.
    If it's greyed out, open **App info**, tap **⋮** and choose **Allow restricted settings**, then try again.
 3. Tap **Show the controls** and open your game. Add numbered markers with **Tap** and **Swipe**, drag them into
