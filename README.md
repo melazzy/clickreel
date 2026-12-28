@@ -1,6 +1,6 @@
 # Clickreel
 
-An auto clicker for Windows, Mac and Android.
+An auto clicker for Windows, Mac and Android. **[Download the latest version](https://github.com/melazzy/clickreel/releases/latest)**
 
 - **Click, double click, or click and hold**, for a set time or until you stop it
 - **Click different places in order.** Each step has its own hold time, repeats and wait

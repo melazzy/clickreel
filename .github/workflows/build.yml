@@ -73,12 +73,21 @@ jobs:
         with: { name: android, path: android/Clickreel.apk, if-no-files-found: error }
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # GitHub often has no Apple silicon Mac free and cancels that job. That alone
+    # doesn't stop a release, but a failed test does, and so does a missing file.
+    if: >-
+      ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.windows.result == 'success'
+      && needs.android.result == 'success' && needs.mac.result != 'failure' }}
     needs: [windows, mac, android]
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v4
         with: { path: files }
-      - run: gh release create "$GITHUB_REF_NAME" files/windows/* files/mac/* files/android/* --repo "$GITHUB_REPOSITORY" --title "Clickreel $GITHUB_REF_NAME" --generate-notes
+      - uses: actions/checkout@v4
+        with: { path: source }
+      - run: >-
+          gh release create "$GITHUB_REF_NAME"
+          files/windows/Clickreel.exe files/mac/Clickreel-mac.dmg files/android/Clickreel.apk
+          --repo "$GITHUB_REPOSITORY" --title "Clickreel ${GITHUB_REF_NAME#v}" --notes-file source/docs/release-notes.md
         env: { GH_TOKEN: "${{ github.token }}" }
