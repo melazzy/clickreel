@@ -86,8 +86,9 @@ jobs:
         with: { path: files }
       - uses: actions/checkout@v4
         with: { path: source }
-      - run: >-
-          gh release create "$GITHUB_REF_NAME"
-          files/windows/Clickreel.exe files/mac/Clickreel-mac.dmg files/android/Clickreel.apk
-          --repo "$GITHUB_REPOSITORY" --title "Clickreel ${GITHUB_REF_NAME#v}" --notes-file source/docs/release-notes.md
-        env: { GH_TOKEN: "${{ github.token }}" }
+      # The release may exist already, since making one on GitHub's site is what creates the tag.
+      - run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "Clickreel ${GITHUB_REF_NAME#v}" --notes ""
+          gh release upload "$GITHUB_REF_NAME" --clobber files/windows/Clickreel.exe files/mac/Clickreel-mac.dmg files/android/Clickreel.apk
+          gh release edit "$GITHUB_REF_NAME" --notes-file source/docs/release-notes.md
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
