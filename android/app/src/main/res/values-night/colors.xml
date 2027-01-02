@@ -1,6 +1,14 @@
 <resources>
-    <color name="bg">#15181B</color><color name="panel">#1C2024</color><color name="field">#2A2F35</color>
-    <color name="line">#30363D</color><color name="text">#E9ECEE</color><color name="muted">#9BA5AE</color>
-    <color name="accent">#35C495</color><color name="on_accent">#06241A</color><color name="tint">#1F3A32</color>
-    <color name="danger">#F0676B</color><bool name="light">false</bool>
+    <color name="bg">#101614</color>
+    <color name="panel">#18211D</color>
+    <color name="field">#232E29</color>
+    <color name="line">#2B3832</color>
+    <color name="text">#E9F0EC</color>
+    <color name="muted">#97A79F</color>
+    <color name="accent">#3DDC9A</color>
+    <color name="on_accent">#04251A</color>
+    <color name="tint">#17362A</color>
+    <color name="danger">#FF7D6E</color>
+    <color name="on_danger">#330A05</color>
+    <bool name="light">false</bool>
 </resources>

@@ -13,6 +13,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
@@ -74,6 +75,20 @@ fun Context.button(label: String, main: Boolean = false, onClick: () -> Unit) =
             }
         }
     }
+
+fun Context.picture(icon: Int, color: Int) = ImageView(this).apply {
+    setImageResource(icon)
+    setColorFilter(getColor(color))
+}
+
+/** The picture for each kind of step. */
+fun Kind.icon() = when (this) {
+    Kind.TAP -> R.drawable.ic_tap
+    Kind.SWIPE -> R.drawable.ic_swipe
+    Kind.SCROLL -> R.drawable.ic_scroll
+    Kind.WAIT -> R.drawable.ic_wait
+    Kind.OTHER -> R.drawable.ic_key
+}
 
 /** A dialog built from labelled fields. [onSave] returns a complaint, or null when all is well. */
 class Form(private val c: Context, private val title: String) {

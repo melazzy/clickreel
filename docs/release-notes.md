@@ -1,6 +1,10 @@
 An auto clicker for Windows, Mac and Android. Click, double click, or click and hold; click several places in order;
 drag, scroll and press keys; record and replay; and save it all as profiles.
 
+**New in 1.1:** a new look in all three apps. On a computer, Quick is now a small window that fits beside your game and
+only widens when you build a sequence, and steps can be dragged into order. On Android, the settings fit on one screen,
+the floating controls are narrower and fold away, and editing a step no longer hides its marker.
+
 | File | For |
 | --- | --- |
 | `Clickreel.exe` | Windows. Nothing to install, just open it |

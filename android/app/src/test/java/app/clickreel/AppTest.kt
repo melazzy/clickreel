@@ -3,6 +3,7 @@ package app.clickreel
 import android.accessibilityservice.GestureDescription
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Looper
 import android.view.KeyEvent
@@ -129,6 +130,39 @@ class AppTest {
         assertFalse(windows().any { it.javaClass.simpleName == "Recorder" })
     }
 
+    @Test fun `the handle folds the controls down to Start`() {
+        service.show()
+        press("Move or fold the controls")
+        assertFalse(windows().flatMap(::all).any { it.isShown && it.contentDescription == "Tap" })
+        named("Start")
+        press("Move or fold the controls")
+        named("Tap")
+    }
+
+    @Test fun `the step panel keeps clear of its marker and the controls`() {
+        clear(1233, 2742, Spot(700, 300), Spot(700, 2400))
+    }
+
+    @Test @Config(sdk = [34], qualifiers = "w914dp-h411dp-land-xxhdpi") fun `the step panel keeps clear in landscape`() {
+        clear(2742, 1233, Spot(700, 300), Spot(700, 1000), Spot(2400, 300), Spot(2400, 1000))
+    }
+
+    private fun clear(w: Int, h: Int, vararg spots: Spot) {
+        for (spot in spots) {
+            store.profile = store.profile.copy(steps = listOf(Step.tap(spot)))
+            service.show(); press("Step 1"); idle()
+            val panel = named("Done").rootView
+            fun box(v: View) = (v.layoutParams as WindowManager.LayoutParams).let { p ->
+                Rect().also { android.view.Gravity.apply(p.gravity, v.width, v.height, Rect(0, 0, w, h), p.x, p.y, it) }
+            }
+            for (v in listOf(panel, named("Start").rootView)) assertTrue("${box(v)} is on the screen", Rect(0, 0, w, h).contains(box(v)))
+            assertTrue(panel.height > 0)
+            assertFalse(Rect.intersects(box(panel), box(marker("Step 1")!!)))
+            assertFalse(Rect.intersects(box(panel), box(named("Start").rootView)))
+            service.hide()
+        }
+    }
+
     @Test fun `closing removes every window`() {
         store.addSteps(listOf(Step.tap(Spot(300, 400))))
         service.show()
@@ -176,8 +210,7 @@ class AppTest {
         val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         idle()
         val root = a.window.decorView
-        val scroll = all(root).first { it is android.widget.ScrollView } as android.widget.ScrollView
-        draw(scroll.getChildAt(0), "main-$look.png")
+        draw(root, "main-$look.png")
         service.show(); press("Step 1")
         // Put the separate windows where they would be on the screen.
         val b = Bitmap.createBitmap(1233, 2742, Bitmap.Config.ARGB_8888)
@@ -185,9 +218,9 @@ class AppTest {
         for (w in windows()) {
             if (w.rootView === root) continue
             val p = w.layoutParams as WindowManager.LayoutParams
-            val mid = p.gravity == android.view.Gravity.CENTER
+            val at = Rect().also { android.view.Gravity.apply(p.gravity, w.width, w.height, Rect(0, 0, 1233, 2742), p.x, p.y, it) }
             g.save()
-            g.translate(if (mid) (1233 - w.width) / 2f else p.x.toFloat(), if (mid) (2742 - w.height) / 2f else p.y.toFloat())
+            g.translate(at.left.toFloat(), at.top.toFloat())
             w.draw(g)
             g.restore()
         }
@@ -198,6 +231,6 @@ class AppTest {
         service.onDestroy()
         val first = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         idle()
-        draw((all(first.window.decorView).first { it is android.widget.ScrollView } as ViewGroup).getChildAt(0), "first-$look.png")
+        draw(first.window.decorView, "first-$look.png")
     }
 }

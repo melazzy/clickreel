@@ -1,6 +1,6 @@
 [package]
 name = "clickreel"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 description = "Auto clicker with click-and-hold, ordered positions, recording and saved profiles"
 

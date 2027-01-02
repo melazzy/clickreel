@@ -54,6 +54,7 @@ class ClickService : AccessibilityService(), Fingers {
     override fun onInterrupt() {}
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        overlay?.keepBarOnScreen()
         overlay?.refresh()
     }
 

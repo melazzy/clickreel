@@ -42,6 +42,7 @@ class Overlay(private val service: ClickService) {
     private lateinit var playLabel: TextView
     private lateinit var tools: List<View>
     private lateinit var play: View
+    private var folded = false
     private val bar = makeBar()
     private val barAt = params(WRAP, WRAP, 0).apply {
         x = c.dp(8)
@@ -62,7 +63,17 @@ class Overlay(private val service: ClickService) {
         }
     }
 
+    /** Brings the bar back in reach, after turning the phone or unfolding. */
+    fun keepBarOnScreen() {
+        bar.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val s = screen()
+        barAt.x = barAt.x.coerceIn(0, (s.x - bar.measuredWidth).coerceAtLeast(0))
+        barAt.y = barAt.y.coerceIn(0, (s.y - bar.measuredHeight - c.dp(8)).coerceAtLeast(0))
+        if (bar.isAttachedToWindow) windows.updateViewLayout(bar, barAt)
+    }
+
     fun show() {
+        keepBarOnScreen()
         windows.addView(lines, params(MATCH, MATCH, FLAG_NOT_TOUCHABLE))
         windows.addView(bar, barAt)
         store.watch(onStore)
@@ -100,24 +111,21 @@ class Overlay(private val service: ClickService) {
     // ---- the bar -------------------------------------------------------
 
     private fun tool(icon: Int, label: String, onClick: () -> Unit): Triple<LinearLayout, ImageView, TextView> {
-        val i = ImageView(c).apply {
-            setImageResource(icon)
-            setColorFilter(c.getColor(R.color.text))
-        }
-        val t = c.text(label, 11f)
-        val v = c.column(i.size(c.dp(24), c.dp(24)), t.size(WRAP, WRAP)).apply {
+        val i = c.picture(icon, R.color.text)
+        val t = c.text(label, 11f).apply { maxLines = 1 }
+        val v = c.column(i.size(c.dp(20), c.dp(20)), t.size(WRAP, WRAP, top = c.dp(2))).apply {
             gravity = Gravity.CENTER
             press(0, 10)
             contentDescription = label
             setOnClickListener { onClick() }
-            size(c.dp(60), c.dp(52))
+            size(c.dp(50), c.dp(48))
         }
         return Triple(v, i, t)
     }
 
     private fun makeBar(): View {
         val handle = View(c).apply { background = shape(c.getColor(R.color.muted), c.dp(2)) }
-        status = c.text("", 13f, bold = true).apply { gravity = Gravity.CENTER }
+        status = c.text("", 12f, bold = true).apply { gravity = Gravity.CENTER }
         val (p, pi, pl) = tool(R.drawable.ic_play, "Start") { if (service.runner == null) service.start() else service.stop() }
         play = p
         playIcon = pi
@@ -132,29 +140,45 @@ class Overlay(private val service: ClickService) {
             tool(R.drawable.ic_close, "Close") { service.hide() }.first,
         )
         val grip = FrameLayout(c).apply {
-            addView(handle, FrameLayout.LayoutParams(c.dp(24), c.dp(4), Gravity.CENTER))
-            contentDescription = "Move the controls"
-            size(c.dp(60), c.dp(28))
+            addView(handle, FrameLayout.LayoutParams(c.dp(22), c.dp(4), Gravity.CENTER))
+            contentDescription = "Move or fold the controls"
+            size(c.dp(50), c.dp(24))
         }
-        val all = c.column(grip, status.size(c.dp(60), WRAP), play).apply {
+        val all = c.column(grip, status.size(c.dp(50), WRAP), play).apply {
             tools.forEach { addView(it) }
-            setPadding(c.dp(4), 0, c.dp(4), c.dp(4))
-            background = shape(c.getColor(R.color.panel), c.dp(16), c.getColor(R.color.line))
+            setPadding(c.dp(3), 0, c.dp(3), c.dp(3))
+            background = shape(c.getColor(R.color.panel), c.dp(14), c.getColor(R.color.line))
         }
-        status.visibility = View.GONE
-        drag(grip, all, { barAt }) {}
+        drag(grip, all, { barAt }, onClick = {
+            folded = !folded
+            arrange()
+            keepBarOnScreen()
+        }) {}
+        arrange()
         return all
+    }
+
+    /** Shows only the buttons that make sense now. */
+    private fun arrange() {
+        val running = service.runner != null
+        val recording = recorder != null
+        fun show(v: View, on: Boolean) { v.visibility = if (on) View.VISIBLE else View.GONE }
+        show(status, running)
+        show(play, !recording)
+        tools.forEachIndexed { i, v -> show(v, if (recording) i == 2 else !running && !folded) }
+        playIcon.setImageResource(if (running) R.drawable.ic_stop else R.drawable.ic_play)
+        playLabel.text = if (running) "Stop" else "Start"
+        play.contentDescription = playLabel.text
+        play.press(c.getColor(if (running) R.color.danger else R.color.accent), 11)
+        val ink = c.getColor(if (running) R.color.on_danger else R.color.on_accent)
+        playIcon.setColorFilter(ink)
+        playLabel.setTextColor(ink)
     }
 
     fun runChanged() {
         val on = service.runner != null
         closeEditor()
-        tools.forEach { it.visibility = if (on) View.GONE else View.VISIBLE }
-        status.visibility = if (on) View.VISIBLE else View.GONE
-        playIcon.setImageResource(if (on) R.drawable.ic_stop else R.drawable.ic_play)
-        playIcon.setColorFilter(c.getColor(if (on) R.color.danger else R.color.text))
-        playLabel.text = if (on) "Stop" else "Start"
-        play.contentDescription = playLabel.text
+        arrange()
         // The markers have to let the taps through to what's underneath.
         markers.forEach { it.through(on) }
         if (on) barAt.flags = barAt.flags or FLAG_KEEP_SCREEN_ON else barAt.flags = barAt.flags and FLAG_KEEP_SCREEN_ON.inv()
@@ -321,13 +345,26 @@ class Overlay(private val service: ClickService) {
             store.profile.steps.getOrNull(i)?.let { store.setStep(i, f(it)) }
         }
         val body = c.column().apply {
-            setPadding(c.dp(16), c.dp(14), c.dp(16), c.dp(14))
+            setPadding(c.dp(12), c.dp(10), c.dp(12), c.dp(12))
             background = shape(c.getColor(R.color.panel), c.dp(16), c.getColor(R.color.line))
         }
-        body.addView(c.text("Step ${i + 1}", 17f, bold = true))
+        body.addView(
+            c.line(
+                c.text("Step ${i + 1}", 16f, bold = true).grow(),
+                c.button("Remove") {
+                    closeEditor()
+                    store.removeStep(i)
+                }.apply { press(0, 10) },
+                c.button("Done", true) { closeEditor() }.size(WRAP, WRAP, left = c.dp(4)),
+            ).wide(),
+        )
+        val cells = ArrayList<View>()
         fun stepper(label: String, value: Long, choices: LongArray, say: (Long) -> String, set: (Long) -> Unit) {
             var now = value
-            val shown = c.text(say(now), 15f, bold = true).apply { gravity = Gravity.CENTER }
+            val shown = c.text(say(now), 14f, bold = true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+            }
             fun key(sign: String, what: String, next: () -> Long?) = c.button(sign) {
                 next()?.let {
                     now = it
@@ -337,36 +374,40 @@ class Overlay(private val service: ClickService) {
             }.apply {
                 contentDescription = "$label: $what"
                 setPadding(0, 0, 0, 0)
-                size(c.dp(48), c.dp(48))
+                press(0, 10)
+                size(c.dp(40), c.dp(48))
             }
-            body.addView(
-                c.line(
-                    c.text(label, 15f, R.color.muted).grow(),
-                    key("−", "less") { choices.lastOrNull { it < now } },
-                    shown.size(c.dp(84), WRAP),
-                    key("+", "more") { choices.firstOrNull { it > now } },
-                ).wide(top = c.dp(8)),
-            )
+            val field = c.line(
+                key("−", "less") { choices.lastOrNull { it < now } },
+                shown.grow(),
+                key("+", "more") { choices.firstOrNull { it > now } },
+            ).apply { background = shape(c.getColor(R.color.field), c.dp(10)) }
+            cells += c.column(c.text(label, 12f, R.color.muted), field.wide(top = c.dp(3)))
         }
         if (s.kind == Kind.TAP) stepper("Hold for", s.holdMs, TIMES, ::sayMs) { v -> put { it.copy(holdMs = v) } }
         if (s.kind == Kind.SWIPE || s.kind == Kind.SCROLL) stepper("Take", s.holdMs, TIMES, ::sayMs) { v -> put { it.copy(holdMs = v) } }
+        stepper("Then wait", s.delayMs, WAITS, ::sayMs) { v -> put { it.copy(delayMs = v) } }
         stepper("Repeat", s.repeat.toLong(), COUNTS, { "$it ×" }) { v -> put { it.copy(repeat = v.toInt()) } }
         stepper("Between repeats", s.gapMs, WAITS, ::sayMs) { v -> put { it.copy(gapMs = v) } }
-        stepper("Then wait", s.delayMs, WAITS, ::sayMs) { v -> put { it.copy(delayMs = v) } }
-        body.addView(c.text("For exact numbers, use Options.", 13f, R.color.muted).wide(top = c.dp(10)))
-        body.addView(
-            c.line(
-                c.button("Remove") {
-                    closeEditor()
-                    store.removeStep(i)
-                }.grow(),
-                c.button("Done", true) { closeEditor() }.grow().apply { (layoutParams as LinearLayout.LayoutParams).marginStart = c.dp(8) },
-            ).wide(top = c.dp(12)),
-        )
-        val p = params(c.dp(320), WRAP, 0).apply {
-            gravity = Gravity.CENTER
-            dimAmount = 0.4f
-            flags = flags or FLAG_DIM_BEHIND
+        for (pair in cells.chunked(2)) {
+            pair.forEachIndexed { n, v -> v.size(0, WRAP, 1f, left = if (n > 0) c.dp(8) else 0) }
+            body.addView(c.line(*pair.toTypedArray()).wide(top = c.dp(8)))
+        }
+        body.addView(c.text("For exact numbers, use Options.", 12f, R.color.muted).wide(top = c.dp(8)))
+        val all = screen()
+        val at = s.at ?: Spot(0, 0)
+        val p = params(minOf(c.dp(320), all.x - c.dp(16)), WRAP, 0).apply {
+            // Away from the spot being edited, and clear of the bar.
+            val barLeft = barAt.x + bar.width / 2 < all.x / 2
+            if (all.x > all.y) {
+                val left = at.x > all.x / 2
+                gravity = Gravity.CENTER_VERTICAL or if (left) Gravity.LEFT else Gravity.RIGHT
+                x = if (left == barLeft) c.dp(76) else c.dp(8)
+            } else {
+                gravity = (if (barLeft) Gravity.RIGHT else Gravity.LEFT) or if (at.y < all.y / 2) Gravity.BOTTOM else Gravity.TOP
+                x = c.dp(8)
+                y = c.dp(56)
+            }
         }
         editor = body
         windows.addView(body, p)
@@ -391,8 +432,7 @@ class Overlay(private val service: ClickService) {
             if (r.steps.isEmpty()) refresh() else store.addSteps(r.steps)
         }
         val on = recorder != null
-        play.visibility = if (on) View.GONE else View.VISIBLE
-        tools.forEachIndexed { i, v -> v.visibility = if (on && i != 2) View.GONE else View.VISIBLE }
+        arrange()
         val rec = tools[2] as LinearLayout
         (rec.getChildAt(0) as ImageView).setColorFilter(c.getColor(if (on) R.color.danger else R.color.text))
         (rec.getChildAt(1) as TextView).text = if (on) "Finish" else "Record"

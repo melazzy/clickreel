@@ -47,7 +47,8 @@ Needs Android 8 or newer.
 2. In Clickreel, tap **Open Accessibility settings** and turn Clickreel on.
    If it's greyed out, open **App info**, tap **⋮** and choose **Allow restricted settings**, then try again.
 3. Tap **Show the controls** and open your game. Add numbered markers with **Tap** and **Swipe**, drag them into
-   place, and tap one to change its hold time, repeats and wait. Then press **Start**.
+   place, and tap one to change its hold time, repeats and wait. Then press **Start**. Tap the handle at the top of the
+   controls to fold them down to just **Start**.
 
 **Volume down** stops it at any time. Touching the screen yourself interrupts whatever tap is in progress;
 that is how Android works. Markers keep their place on the screen, so set them up with the phone turned the way you'll play.
@@ -58,7 +59,7 @@ that is how Android works. Markers keep their place on the screen, so set them u
 | --- | --- |
 | F6 | Start and stop |
 | F7 | Start and finish recording |
-| F8 | Mark the pointer's position: adds a step in Sequence, sets the spot in Quick click |
+| F8 | Mark the pointer's position: adds a step in Sequence, sets the spot in Quick |
 
 They work in any app, and you can change them in Settings. Settings can also make F6 run only while it's held down.
 

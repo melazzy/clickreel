@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -21,23 +22,31 @@ import java.time.LocalTime
 class MainActivity : Activity() {
     private val store by lazy { Store.get(this) }
     private lateinit var body: LinearLayout
+    private lateinit var foot: LinearLayout
     private val redraw: () -> Unit = { draw() }
     private var removed: Pair<Int, Profile>? = null
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        body = column().apply { setPadding(dp(20), dp(20), dp(20), dp(40)) }
-        val scroll = ScrollView(this).apply {
-            addView(body)
+        body = column().apply { setPadding(dp(16), dp(8), dp(16), dp(20)) }
+        foot = column().apply {
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            setBackgroundColor(getColor(R.color.panel))
+        }
+        val scroll = ScrollView(this).apply { addView(body) }
+        val edge = View(this).apply { setBackgroundColor(getColor(R.color.line)) }
+        val root = column(scroll.size(MATCH_PARENT, 0, 1f), edge.size(MATCH_PARENT, dp(1)), foot.wide()).apply {
             setBackgroundColor(getColor(R.color.bg))
             // Android 15 draws apps behind the system bars.
             setOnApplyWindowInsetsListener { v, i ->
                 @Suppress("DEPRECATION")
-                v.setPadding(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, i.systemWindowInsetBottom)
+                v.setPadding(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, 0)
+                @Suppress("DEPRECATION")
+                foot.setPadding(dp(16), dp(12), dp(16), dp(12) + i.systemWindowInsetBottom)
                 i
             }
         }
-        setContentView(scroll)
+        setContentView(root)
     }
 
     override fun onStart() {
@@ -57,23 +66,23 @@ class MainActivity : Activity() {
 
     private fun draw() {
         body.removeAllViews()
+        foot.removeAllViews()
         val service = ClickService.instance
-        body.addView(text("Clickreel", 26f, bold = true))
-        if (service == null) body.addView(setup().wide(top = dp(16)))
-        else {
-            val label = if (service.showing) "Hide the controls" else "Show the controls"
-            body.addView(button(label, !service.showing) {
+        body.addView(profileRow().wide())
+        if (service == null) {
+            body.addView(setup().wide(top = dp(8)))
+            foot.visibility = View.GONE
+        } else {
+            foot.visibility = View.VISIBLE
+            foot.addView(button(if (service.showing) "Hide the controls" else "Show the controls", !service.showing) {
                 if (service.showing) service.hide()
                 else {
                     service.show()
                     moveTaskToBack(true)
                 }
-            }.wide(top = dp(16)))
-            body.addView(text("They float over your game. Add taps there, then press Start. Volume down also stops.", 14f, R.color.muted).wide(top = dp(8)))
+            }.wide())
+            foot.addView(text("They float over your game. Tap their handle to fold them away. Volume down also stops.", 13f, R.color.muted).wide(top = dp(8)))
         }
-
-        section("Profile")
-        body.addView(profileRow().wide(top = dp(8)))
         removed?.let { (i, p) ->
             body.addView(line(
                 text("Deleted ${p.name}.", 14f, R.color.muted).grow(),
@@ -81,72 +90,101 @@ class MainActivity : Activity() {
                     removed = null
                     store.add(p, i)
                 },
-            ).wide(top = dp(8)))
+            ).wide(top = dp(4)))
         }
 
         section("Steps")
-        if (store.profile.steps.isEmpty()) {
-            body.addView(text("None yet. Show the controls over your game, then use Tap, Swipe or Record.", 15f, R.color.muted).wide(top = dp(8)))
+        val list = column().apply {
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            background = shape(getColor(R.color.panel), dp(14))
         }
-        store.profile.steps.forEachIndexed { i, s -> body.addView(stepRow(i, s).wide(top = dp(6))) }
-        body.addView(button("Add a wait") { store.addSteps(listOf(Step(Kind.WAIT, delayMs = 1000))) }.size(WRAP_CONTENT, WRAP_CONTENT, top = dp(10)))
+        if (store.profile.steps.isEmpty()) {
+            list.addView(text("None yet. Show the controls over your game, then use Tap, Swipe or Record.", 14f, R.color.muted).apply { setPadding(dp(10), dp(10), dp(10), dp(10)) })
+        }
+        store.profile.steps.forEachIndexed { i, s -> list.addView(stepRow(i, s).wide()) }
+        list.addView(text("Add a wait", 14f, R.color.accent, true).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = dp(48)
+            setPadding(dp(54), 0, dp(12), 0)
+            press(0, 10)
+            setOnClickListener { store.addSteps(listOf(Step(Kind.WAIT, delayMs = 1000))) }
+        }.wide())
+        body.addView(list.wide(top = dp(6)))
 
         val p = store.profile
         section("Start")
-        option("After a wait", if (p.startDelayMs > 0) sayMs(p.startDelayMs) else "Off") {
-            var ms = 0L
-            Form(this, "Wait before starting").time("Wait", p.startDelayMs.takeIf { it > 0 } ?: 3000, 1) { ms = it }
-                .show(extra = "Off" to { store.profile = store.profile.copy(startDelayMs = 0) }) {
-                    store.profile = store.profile.copy(startDelayMs = ms)
+        tiles(
+            tile("After a wait", p.startDelayMs.takeIf { it > 0 }?.let(::sayMs)) {
+                var ms = 0L
+                Form(this, "Wait before starting").time("Wait", p.startDelayMs.takeIf { it > 0 } ?: 3000, 1) { ms = it }
+                    .show(extra = "Off" to { store.profile = store.profile.copy(startDelayMs = 0) }) {
+                        store.profile = store.profile.copy(startDelayMs = ms)
+                    }
+            },
+            tile("At a time", p.startAt) {
+                var t = ""
+                val soon = LocalTime.now().plusMinutes(5).withSecond(0).withNano(0).toString()
+                Form(this, "Start at a time").words("24-hour time, such as 18:30:00", p.startAt ?: soon) {
+                    t = it
+                    if (parseTime(it) == null) "The time needs to look like 18:30:00." else null
+                }.show(extra = "Off" to { store.profile = store.profile.copy(startAt = null) }) {
+                    store.profile = store.profile.copy(startAt = t)
                 }
-        }
-        option("At a time", p.startAt ?: "Off") {
-            var t = ""
-            val soon = LocalTime.now().plusMinutes(5).withSecond(0).withNano(0).toString()
-            Form(this, "Start at a time").words("24-hour time, such as 18:30:00", p.startAt ?: soon) {
-                t = it
-                if (parseTime(it) == null) "The time needs to look like 18:30:00." else null
-            }.show(extra = "Off" to { store.profile = store.profile.copy(startAt = null) }) {
-                store.profile = store.profile.copy(startAt = t)
-            }
-        }
+            },
+        )
 
-        section("Stop")
-        fun count(title: String, label: String, value: Long?, set: (Long?) -> Profile) = option(title, value?.toString() ?: "Off") {
+        section("Stop after")
+        fun count(label: String, value: Long?, set: (Long?) -> Profile) = tile(label, value?.toString()) {
             var n = 0L
-            Form(this, title).number(label, value ?: 100, 1..1_000_000_000L) { n = it }
+            Form(this, "Stop after").number(label, value ?: 100, 1..1_000_000_000L) { n = it }
                 .show(extra = "Off" to { store.profile = set(null) }) { store.profile = set(n) }
         }
-        count("After taps", "Taps", p.maxClicks) { store.profile.copy(maxClicks = it) }
-        count("After loops", "Loops", p.maxLoops) { store.profile.copy(maxLoops = it) }
-        option("After time", p.maxMs?.let(::sayMs) ?: "Off") {
-            var ms = 0L
-            Form(this, "Stop after time").time("Time", p.maxMs ?: 60_000, 1) { ms = it }
-                .show(extra = "Off" to { store.profile = store.profile.copy(maxMs = null) }) {
-                    store.profile = store.profile.copy(maxMs = ms)
-                }
-        }
+        tiles(
+            count("Taps", p.maxClicks) { store.profile.copy(maxClicks = it) },
+            count("Loops", p.maxLoops) { store.profile.copy(maxLoops = it) },
+            tile("Time", p.maxMs?.let(::sayMs)) {
+                var ms = 0L
+                Form(this, "Stop after").time("Time", p.maxMs ?: 60_000, 1) { ms = it }
+                    .show(extra = "Off" to { store.profile = store.profile.copy(maxMs = null) }) {
+                        store.profile = store.profile.copy(maxMs = ms)
+                    }
+            },
+        )
 
         section("Random variation")
-        fun vary(title: String, unit: String, value: Int, max: Long, set: (Int) -> Profile) = option(title, "$value $unit") {
-            var n = 0L
-            Form(this, title).number("Up to ($unit)", value.toLong(), 0..max) { n = it }.show { store.profile = set(n.toInt()) }
-        }
-        vary("Timing", "%", p.timingPct, 90) { store.profile.copy(timingPct = it) }
-        vary("Hold time", "%", p.holdPct, 90) { store.profile.copy(holdPct = it) }
-        vary("Position", "px", p.positionPx, 500) { store.profile.copy(positionPx = it) }
+        fun vary(label: String, unit: String, value: Int, max: Long, set: (Int) -> Profile) =
+            tile(label, if (value > 0) "± $value $unit" else null) {
+                var n = 0L
+                Form(this, label).number("Up to ($unit)", value.toLong(), 0..max) { n = it }.show { store.profile = set(n.toInt()) }
+            }
+        tiles(
+            vary("Timing", "%", p.timingPct, 90) { store.profile.copy(timingPct = it) },
+            vary("Hold time", "%", p.holdPct, 90) { store.profile.copy(holdPct = it) },
+            vary("Position", "px", p.positionPx, 500) { store.profile.copy(positionPx = it) },
+        )
     }
 
-    private fun section(title: String) = body.addView(text(title, 17f, bold = true).wide(top = dp(28)))
+    private fun section(title: String) = body.addView(text(title, 14f, R.color.muted, true).wide(top = dp(16)))
 
-    private fun option(label: String, value: String, onClick: () -> Unit) {
-        val v = line(text(label, 16f).grow(), text(value, 16f, R.color.accent)).apply {
-            minimumHeight = dp(52)
-            press(0, 8)
-            setOnClickListener { onClick() }
-        }
-        body.addView(v.wide())
-        body.addView(View(this).apply { setBackgroundColor(getColor(R.color.line)) }.size(MATCH_PARENT, 1))
+    /** A setting and what it is now; null is off. */
+    private fun tile(label: String, value: String?, onClick: () -> Unit) = column(
+        text(label, 13f, R.color.muted),
+        text(value ?: "Off", 16f, if (value == null) R.color.text else R.color.accent, true).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        },
+    ).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(56)
+        setPadding(dp(12), dp(6), dp(12), dp(6))
+        press(getColor(R.color.panel), 12)
+        contentDescription = "$label: ${value ?: "Off"}"
+        setOnClickListener { onClick() }
+    }
+
+    private fun tiles(vararg all: View) {
+        all.forEachIndexed { i, v -> v.size(0, MATCH_PARENT, 1f, left = if (i > 0) dp(6) else 0) }
+        body.addView(line(*all).wide(top = dp(6)))
     }
 
     private fun setup(): View {
@@ -169,11 +207,17 @@ class MainActivity : Activity() {
     }
 
     private fun profileRow(): View {
-        val name = text(store.profile.name + "  ▾", 16f, bold = true).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            minHeight = dp(48)
-            setPadding(dp(14), 0, dp(14), 0)
-            press(getColor(R.color.field), 10)
+        val name = line(
+            text(store.profile.name, 20f, bold = true).apply {
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            },
+            picture(R.drawable.ic_down, R.color.muted).size(dp(16), dp(16), left = dp(8)),
+        ).apply {
+            minimumHeight = dp(48)
+            setPadding(dp(4), 0, dp(12), 0)
+            press(0, 10)
+            contentDescription = "Profile: ${store.profile.name}"
             setOnClickListener { v ->
                 PopupMenu(this@MainActivity, v).apply {
                     store.profiles.forEachIndexed { i, p -> menu.add(0, i, i, p.name) }
@@ -184,7 +228,11 @@ class MainActivity : Activity() {
                 }.show()
             }
         }
-        val more = button("More") {}
+        val more = picture(R.drawable.ic_more, R.color.muted).apply {
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            press(0, 10)
+            contentDescription = "New, rename, import and more"
+        }
         more.setOnClickListener {
             PopupMenu(this, more).apply {
                 listOf<Pair<String, () -> Unit>>(
@@ -206,7 +254,8 @@ class MainActivity : Activity() {
                 }
             }.show()
         }
-        return line(name.grow(), more.size(WRAP_CONTENT, WRAP_CONTENT, left = dp(8)))
+        // A box takes the spare room, so that only the name itself reacts.
+        return line(line(name.size(WRAP_CONTENT, WRAP_CONTENT)).grow(), more.size(dp(48), dp(48)))
     }
 
     private fun name(title: String, value: String, use: (String) -> Unit) {
@@ -221,16 +270,17 @@ class MainActivity : Activity() {
 
     private fun stepRow(i: Int, s: Step): View {
         val dim = !s.enabled || s.kind == Kind.OTHER
-        val number = text("${i + 1}", 13f, if (dim) R.color.muted else R.color.on_accent, true).apply {
-            gravity = Gravity.CENTER
-            background = shape(getColor(if (dim) R.color.field else R.color.accent), dp(14))
+        val icon = picture(s.kind.icon(), if (dim) R.color.muted else R.color.accent).apply {
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            background = shape(getColor(R.color.field), dp(9))
         }
-        val words = column(text(s.title(), 16f, if (dim) R.color.muted else R.color.text, true))
-        s.detail().takeIf { it.isNotEmpty() }?.let { words.addView(text(it, 14f, R.color.muted)) }
-        return line(number.size(dp(28), dp(28)), words.size(0, WRAP_CONTENT, 1f, left = dp(12))).apply {
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            minimumHeight = dp(56)
-            press(getColor(R.color.panel), 10)
+        val words = column(text(s.title(), 15f, if (dim) R.color.muted else R.color.text, true))
+        s.detail().takeIf { it.isNotEmpty() }?.let { words.addView(text(it, 13f, R.color.muted)) }
+        val number = text("${i + 1}", 13f, R.color.muted, true)
+        return line(icon.size(dp(32), dp(32)), words.size(0, WRAP_CONTENT, 1f, left = dp(12)), number.size(WRAP_CONTENT, WRAP_CONTENT, left = dp(8))).apply {
+            setPadding(dp(10), dp(5), dp(12), dp(5))
+            minimumHeight = dp(50)
+            press(0, 10)
             setOnClickListener { stepMenu(i, s) }
         }
     }
